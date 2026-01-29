@@ -357,29 +357,40 @@ function clause execute InstructionSynchronizationBarrier() = {
   instructionSynchronizationBarrier()
 }
 
-/* CompareAndBranch: CBZ */
-union clause ast = CompareAndBranch : (reg_index, bits(64))
+/* CompareAndBranch: CBZ / CBNZ */
+union clause ast = CompareAndBranch : (reg_index, bits(64), bool)
 
-val decodeCompareAndBranch : (bits(19), bits(5)) -> option(ast)
+val decodeCompareAndBranch : (bit, bits(19), bits(5)) -> option(ast)
 
+/* CBZ: sf 011010 0 imm19 Rt */
 function clause decode (0b1@0b011010@0b0@(imm19:bits(19))@(Rt:bits(5))) = {
-  decodeCompareAndBranch(imm19, Rt)
+  decodeCompareAndBranch(bitzero, imm19, Rt)
 }
 
-function decodeCompareAndBranch(imm19, Rt) = {
+/* CBNZ: sf 011010 1 imm19 Rt */
+function clause decode (0b1@0b011010@0b1@(imm19:bits(19))@(Rt:bits(5))) = {
+  decodeCompareAndBranch(bitone, imm19, Rt)
+}
+
+function decodeCompareAndBranch(op, imm19, Rt) = {
   let t : reg_index = unsigned(Rt);
   let offset : bits(64) = sail_sign_extend(imm19@0b00,64);
+  /* iszero: true for CBZ (op=0), false for CBNZ (op=1) */
+  let iszero : bool = (op == bitzero);
 
-  Some(CompareAndBranch(t,offset));
+  Some(CompareAndBranch(t, offset, iszero));
 }
 
-/* CBZ Xt, <offset> */
-function clause execute CompareAndBranch(t, offset) = {
+/* CBZ/CBNZ Xt, <offset> */
+function clause execute CompareAndBranch(t, offset, iszero) = {
   /* Ask for the value of register Xt and record it in the local
    * variable operand */
   let operand = X(t);
-  /* Check if operand is 0 */
-  if operand == 0x0000000000000000 then {
+  /* Check condition: CBZ branches if zero, CBNZ branches if not zero */
+  let condition_met = if iszero
+    then operand == 0x0000000000000000
+    else operand != 0x0000000000000000;
+  if condition_met then {
     /* Ask for the value of the program counter register and record it
      * in the local variable base */
     let base = PC();
