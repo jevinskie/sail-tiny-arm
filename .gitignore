@@ -11,3 +11,5 @@ _build
 _opam
 .envrc
 z3_problems
+sail_smt_cache
+/c/
