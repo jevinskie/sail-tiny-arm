@@ -1,6 +1,6 @@
 $include <elf.sail>
 
-val main : unit -> unit effect {configuration, escape, undef, wreg, rreg, rmem, wmem}
+val main : unit -> unit
 
 
 function main() = {
